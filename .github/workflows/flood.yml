@@ -39,7 +39,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: deps
-        run: python3 -m pip install --quiet aiohttp
+        run: python3 -m pip install --quiet aiohttp httpx
       - name: login flood (bcrypt CPU)
         run: |
           python3 dos_login.py --url "${{ inputs.url }}" --email "${{ inputs.email }}" \
@@ -60,7 +60,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: deps
-        run: python3 -m pip install --quiet aiohttp
+        run: python3 -m pip install --quiet aiohttp httpx
       - name: body flood (heap + nginx body temp)
         run: |
           python3 dos_body.py --url "${{ inputs.url }}" --email "${{ inputs.email }}" \
