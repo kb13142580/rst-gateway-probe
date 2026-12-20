@@ -1,0 +1,46 @@
+name: auditfill
+
+# 慢烧：登录用户 PUT /api/v1/user 每次带 ~20KB JSON；审计中间件对所有写请求读取请求体并截 16KB 入库（默认留存 180 天）
+# 面板限流 240 RPM/用户；4 个 job 各 1 rps = 240/min，持续写审计记录，改规则也清不掉已写入的数据
+on:
+  workflow_dispatch:
+    inputs:
+      duration:
+        default: "20000"
+      token:
+        default: ""
+
+jobs:
+  fill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: audit log fill
+        env:
+          TOKEN: ${{ inputs.token }}
+          DUR: ${{ inputs.duration }}
+        run: |
+          python3 - <<'PY'
+          import os, json, time, ssl, http.client
+          tok=os.environ["TOKEN"]; dur=int(os.environ["DUR"]); stop=time.time()+dur
+          body=json.dumps({"username":"probe1","pad":"A"*20000}).encode()
+          n=0; codes={}
+          while time.time()<stop:
+              t0=time.time()
+              try:
+                  c=http.client.HTTPSConnection("api.xjzznb.xyz",443,timeout=20,context=ssl.create_default_context())
+                  c.request("PUT","/api/v1/user",body=body,headers={"Authorization":"Bearer "+tok,"Content-Type":"application/json"})
+                  r=c.getresponse(); d=r.read(); c.close()
+                  codes[r.status]=codes.get(r.status,0)+1; n+=1
+              except Exception as e:
+                  codes[type(e).__name__]=codes.get(type(e).__name__,0)+1
+              if n%20==0:
+                  print(time.strftime("%H:%M:%S"), "sent", n, "codes", codes, flush=True)
+              time.sleep(max(0, 1.0-(time.time()-t0)))
+          print("final sent", n, codes, flush=True)
+          PY
