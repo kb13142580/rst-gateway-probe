@@ -1,7 +1,7 @@
 name: flood
 
 # 手动触发: Actions -> flood -> Run workflow
-# 20 个 runner 并行 (12 个 bcrypt CPU 洪泛 + 8 个 8MB 大包内存/磁盘洪泛)
+# 20 shards x 500 并发登录洪泛, 账号并发上限 5 (max-parallel 5)
 on:
   workflow_dispatch:
     inputs:
@@ -15,11 +15,14 @@ on:
         description: "seconds per job (<=600)"
         default: "540"
       login_conc:
-        default: "400"
+        default: "500"
       body_mb:
         default: "8"
       body_conc:
         default: "20"
+      enable_body:
+        description: "true = also run body flood job (competes for 5 slots)"
+        default: "false"
 
 jobs:
   login:
@@ -27,9 +30,9 @@ jobs:
     timeout-minutes: 18
     strategy:
       fail-fast: false
-      max-parallel: 12
+      max-parallel: 5
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -43,11 +46,12 @@ jobs:
             --concurrency "${{ inputs.login_conc }}" --duration "${{ inputs.duration }}"
 
   body:
+    if: ${{ inputs.enable_body == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 18
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 2
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
