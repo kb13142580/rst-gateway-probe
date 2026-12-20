@@ -1,0 +1,31 @@
+name: bodytest
+
+on:
+  workflow_dispatch:
+    inputs:
+      token:
+        default: ""
+
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: sizes
+        env:
+          TOKEN: ${{ inputs.token }}
+        run: |
+          python3 - <<'PY'
+          import os, ssl, http.client, time
+          tok=os.environ["TOKEN"]; host="api.xjzznb.xyz"
+          for mb in [1,5,10,20,40,60,80,100,150,200]:
+              body=b'{"code":"'+b"A"*(mb*1024*1024)+b'"}'
+              t0=time.time()
+              try:
+                  c=http.client.HTTPSConnection(host,443,timeout=120,context=ssl.create_default_context())
+                  c.request("POST","/api/v1/redeem",body=body,headers={"Authorization":"Bearer "+tok,"Content-Type":"application/json"})
+                  r=c.getresponse(); data=r.read(120); c.close()
+                  print(f"{mb}MB -> {r.status} in {time.time()-t0:.1f}s {data.decode('utf-8','replace')[:80]}", flush=True)
+              except Exception as e:
+                  print(f"{mb}MB -> ERR {type(e).__name__} in {time.time()-t0:.1f}s", flush=True)
+          PY
