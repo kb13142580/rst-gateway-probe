@@ -74,7 +74,7 @@ async def main():
     print(f"target={args.url} conc={args.concurrency} dur={args.duration}s mode={args.mode}")
     stats = Stats()
     args.end_ts = time.time() + args.duration
-    conn = aiohttp.TCPConnector(limit=0, ssl=False, force_close=True)
+    conn = aiohttp.TCPConnector(limit=max(1, args.concurrency), ssl=False, keepalive_timeout=60)
     async with aiohttp.ClientSession(connector=conn) as session:
         tasks = [asyncio.create_task(worker(args, stats, session)) for _ in range(args.concurrency)]
         while time.time() < args.end_ts:
